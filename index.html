@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Punjab Cities Population Analytics Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:'Segoe UI',sans-serif;
+}
+
+body{
+    background:#f4f7fc;
+}
+
+/* NAVBAR */
+
+nav{
+    background:linear-gradient(90deg,#2563eb,#7c3aed);
+    color:white;
+    padding:20px;
+    text-align:center;
+    box-shadow:0 5px 20px rgba(0,0,0,0.1);
+}
+
+nav h1{
+    font-size:30px;
+}
+
+/* CARDS */
+
+.cards{
+    width:90%;
+    margin:30px auto;
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+    gap:20px;
+}
+
+.card{
+    background:white;
+    padding:30px;
+    border-radius:20px;
+    text-align:center;
+    box-shadow:0 10px 20px rgba(0,0,0,0.08);
+    transition:.3s;
+}
+
+.card:hover{
+    transform:translateY(-10px);
+}
+
+.card h3{
+    color:#666;
+    margin-bottom:15px;
+}
+
+.card h2{
+    color:#2563eb;
+    font-size:35px;
+}
+
+/* FILTER */
+
+.filters{
+    width:90%;
+    margin:auto;
+    display:flex;
+    gap:20px;
+    flex-wrap:wrap;
+}
+
+select,
+button{
+    padding:14px 20px;
+    border:none;
+    border-radius:12px;
+    font-size:16px;
+}
+
+select{
+    background:white;
+    box-shadow:0 5px 15px rgba(0,0,0,0.08);
+}
+
+button{
+    background:#2563eb;
+    color:white;
+    cursor:pointer;
+}
+
+/* CHARTS */
+
+.charts{
+    width:90%;
+    margin:40px auto;
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(450px,1fr));
+    gap:30px;
+}
+
+.box{
+    background:white;
+    padding:20px;
+    border-radius:20px;
+    box-shadow:0 10px 20px rgba(0,0,0,0.08);
+    height:420px;
+}
+
+.box h3{
+    margin-bottom:15px;
+}
+
+canvas{
+    width:100% !important;
+    height:340px !important;
+}
+
+/* LIVE SECTION */
+
+.live{
+    width:90%;
+    margin:auto;
+    margin-bottom:50px;
+}
+
+.live h2{
+    margin-bottom:20px;
+}
+
+#liveFeed{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+    gap:20px;
+    margin-bottom:30px;
+}
+
+.live-card{
+    background:white;
+    padding:20px;
+    border-left:6px solid #22c55e;
+    border-radius:15px;
+    box-shadow:0 5px 15px rgba(0,0,0,0.08);
+}
+
+.live-card h3{
+    color:#22c55e;
+    margin-bottom:10px;
+}
+
+.live-card p{
+    margin-bottom:5px;
+}
+
+@media(max-width:768px){
+
+    .charts{
+        grid-template-columns:1fr;
+    }
+
+    nav h1{
+        font-size:24px;
+    }
+}
+</style>
+</head>
+<body>
+
+<nav>
+    <h1>Punjab Cities Population Analytics Dashboard</h1>
+</nav>
+
+<!-- CARDS -->
+
+<section class="cards">
+
+    <div class="card">
+        <h3>Total Population</h3>
+        <h2 id="totalPopulation">0</h2>
+    </div>
+
+    <div class="card">
+        <h3>Highest Population City</h3>
+        <h2 id="highestCity">-</h2>
+    </div>
+
+    <div class="card">
+        <h3>Lowest Population City</h3>
+        <h2 id="lowestCity">-</h2>
+    </div>
+
+</section>
+
+<!-- FILTER -->
+
+<section class="filters">
+
+    <select id="year">
+        <option value="all">All Years</option>
+        <option>2020</option>
+        <option>2021</option>
+        <option>2022</option>
+        <option>2023</option>
+        <option>2024</option>
+    </select>
+
+    <button onclick="updateDashboard()">
+        Apply Filter
+    </button>
+
+</section>
+
+<!-- CHARTS -->
+
+<section class="charts">
+
+    <div class="box">
+        <h3>Population by City</h3>
+        <canvas id="barChart"></canvas>
+    </div>
+
+    <div class="box">
+        <h3>Population Share</h3>
+        <canvas id="pieChart"></canvas>
+    </div>
+
+    <div class="box">
+        <h3>Punjab Population Trend (2020-2024)</h3>
+        <canvas id="lineChart"></canvas>
+    </div>
+
+    <div class="box">
+        <h3>City Comparison</h3>
+        <canvas id="radarChart"></canvas>
+    </div>
+
+</section>
+
+<!-- LIVE SECTION -->
+
+<section class="live">
+
+    <h2>📈 Live Population Updates</h2>
+
+    <div id="liveFeed"></div>
+
+    <div class="box">
+        <h3>Latest Population Changes</h3>
+        <canvas id="liveChart"></canvas>
+    </div>
+
+</section>
+
+<script>
+
+/* HISTORICAL DATA */
+
+const populationData = [
+
+{city:"Ludhiana",year:2020,population:1750000},
+{city:"Amritsar",year:2020,population:1200000},
+{city:"Jalandhar",year:2020,population:950000},
+{city:"Patiala",year:2020,population:520000},
+{city:"Mohali",year:2020,population:320000},
+
+{city:"Ludhiana",year:2021,population:1775000},
+{city:"Amritsar",year:2021,population:1215000},
+{city:"Jalandhar",year:2021,population:960000},
+{city:"Patiala",year:2021,population:530000},
+{city:"Mohali",year:2021,population:340000},
+
+{city:"Ludhiana",year:2022,population:1800000},
+{city:"Amritsar",year:2022,population:1230000},
+{city:"Jalandhar",year:2022,population:975000},
+{city:"Patiala",year:2022,population:545000},
+{city:"Mohali",year:2022,population:360000},
+
+{city:"Ludhiana",year:2023,population:1830000},
+{city:"Amritsar",year:2023,population:1245000},
+{city:"Jalandhar",year:2023,population:990000},
+{city:"Patiala",year:2023,population:560000},
+{city:"Mohali",year:2023,population:380000},
+
+{city:"Ludhiana",year:2024,population:1860000},
+{city:"Amritsar",year:2024,population:1260000},
+{city:"Jalandhar",year:2024,population:1005000},
+{city:"Patiala",year:2024,population:575000},
+{city:"Mohali",year:2024,population:405000}
+
+];
+
+let barChart;
+let pieChart;
+let lineChart;
+let radarChart;
+
+function updateDashboard(){
+
+    const year =
+        document.getElementById("year").value;
+
+    let data =
+        year === "all"
+        ? populationData
+        : populationData.filter(
+            d => d.year == year
+        );
+
+    const map = {};
+
+    data.forEach(d => {
+        map[d.city] =
+            (map[d.city] || 0)
+            + d.population;
+    });
+
+    const labels =
+        Object.keys(map);
+
+    const values =
+        Object.values(map);
+
+    document.getElementById(
+        "totalPopulation"
+    ).innerHTML =
+        values.reduce((a,b)=>a+b,0)
+        .toLocaleString();
+
+    document.getElementById(
+        "highestCity"
+    ).innerHTML =
+        labels[
+            values.indexOf(
+                Math.max(...values)
+            )
+        ];
+
+    document.getElementById(
+        "lowestCity"
+    ).innerHTML =
+        labels[
+            values.indexOf(
+                Math.min(...values)
+            )
+        ];
+
+    if(barChart) barChart.destroy();
+    if(pieChart) pieChart.destroy();
+    if(lineChart) lineChart.destroy();
+    if(radarChart) radarChart.destroy();
+
+    barChart = new Chart(
+        document.getElementById("barChart"),
+        {
+            type:"bar",
+            data:{
+                labels,
+                datasets:[{
+                    label:"Population",
+                    data:values
+                }]
+            }
+        }
+    );
+
+    pieChart = new Chart(
+        document.getElementById("pieChart"),
+        {
+            type:"pie",
+            data:{
+                labels,
+                datasets:[{
+                    data:values
+                }]
+            }
+        }
+    );
+
+    radarChart = new Chart(
+        document.getElementById("radarChart"),
+        {
+            type:"radar",
+            data:{
+                labels,
+                datasets:[{
+                    label:"Population Comparison",
+                    data:values
+                }]
+            }
+        }
+    );
+
+    const years =
+        [2020,2021,2022,2023,2024];
+
+    const totals =
+        years.map(year => {
+
+            return populationData
+                .filter(
+                    d => d.year === year
+                )
+                .reduce(
+                    (sum,d)=>
+                        sum +
+                        d.population,
+                    0
+                );
+        });
+
+    lineChart = new Chart(
+        document.getElementById("lineChart"),
+        {
+            type:"line",
+            data:{
+                labels:years,
+                datasets:[{
+                    label:"Punjab Population Trend",
+                    data:totals,
+                    tension:0.4,
+                    fill:false
+                }]
+            }
+        }
+    );
+}
+
+/* LIVE POPULATION UPDATES */
+
+let liveData = [];
+
+const cities = [
+"Ludhiana",
+"Amritsar",
+"Jalandhar",
+"Patiala",
+"Mohali"
+];
+
+const reasons = [
+"Birth Rate",
+"Migration",
+"Urban Expansion"
+];
+
+let liveChart;
+
+function updateLive(){
+
+    const item = {
+
+        city:
+            cities[
+                Math.floor(
+                    Math.random() *
+                    cities.length
+                )
+            ],
+
+        change:
+            "+" +
+            Math.floor(
+                Math.random() *
+                500
+            ),
+
+        reason:
+            reasons[
+                Math.floor(
+                    Math.random() *
+                    reasons.length
+                )
+            ],
+
+        time:
+            new Date()
+            .toLocaleTimeString()
+    };
+
+    liveData.unshift(item);
+
+    if(liveData.length > 5){
+        liveData.pop();
+    }
+
+    const feed =
+        document.getElementById(
+            "liveFeed"
+        );
+
+    feed.innerHTML = "";
+
+    liveData.forEach(item => {
+
+        feed.innerHTML += `
+        <div class="live-card">
+            <h3>${item.city}</h3>
+            <p><b>Population Increase:</b> ${item.change}</p>
+            <p><b>Reason:</b> ${item.reason}</p>
+            <p><b>Time:</b> ${item.time}</p>
+        </div>
+        `;
+    });
+
+    if(liveChart)
+        liveChart.destroy();
+
+    liveChart = new Chart(
+        document.getElementById(
+            "liveChart"
+        ),
+        {
+            type:"bar",
+            data:{
+                labels:
+                    liveData.map(
+                        d => d.city
+                    ),
+
+                datasets:[{
+                    label:
+                        "Latest Population Increase",
+                    data:
+                        liveData.map(
+                            d =>
+                            Number(
+                                d.change
+                                .replace("+","")
+                            )
+                        )
+                }]
+            }
+        }
+    );
+}
+
+/* INITIAL LOAD */
+
+updateDashboard();
+updateLive();
+
+setInterval(
+    updateLive,
+    5000
+);
+
+</script>
+
+</body>
+</html>
